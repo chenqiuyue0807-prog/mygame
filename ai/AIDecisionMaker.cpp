@@ -1,18 +1,31 @@
 #include "AIDecisionMaker.h"
-#include "GameScene.h"
+#include "ai/HunterBehavior.h"
+#include "ai/SurvivorBehavior.h"
 
-AIDecisionMaker::AIDecisionMaker(GameScene *scene) : m_scene(scene) {
-    connect(&m_timer, &QTimer::timeout, this, &AIDecisionMaker::decide);
+AIDecisionMaker::AIDecisionMaker(QObject *parent)
+    : QObject(parent)
+    , m_scene(nullptr)
+    , m_hunter(nullptr)
+    , m_player(nullptr)
+    , m_hunterBehavior(nullptr)
+    , m_survivorBehavior(nullptr)
+{
+    m_timer.setInterval(50);
+    connect(&m_timer, &QTimer::timeout, this, &AIDecisionMaker::makeDecision);
 }
 
-void AIDecisionMaker::start() {
-    m_timer.start(int(GameConfig::AI_DECISION_INTERVAL * 1000));
-}
+AIDecisionMaker::~AIDecisionMaker() { stop(); }
+void AIDecisionMaker::start() { m_timer.start(); }
+void AIDecisionMaker::stop() { m_timer.stop(); }
+void AIDecisionMaker::reset() { stop(); }
 
-void AIDecisionMaker::stop() {
-    m_timer.stop();
-}
+void AIDecisionMaker::makeDecision()
+{
+    if (m_hunterBehavior)
+        m_hunterBehavior->updateDecision();
 
-void AIDecisionMaker::decide() {
-    m_scene->updateAIBehaviors();
+    if (m_survivorBehavior) {
+        for (AISurvivor *ai : m_aiSurvivors)
+            m_survivorBehavior->updateDecision(ai);
+    }
 }

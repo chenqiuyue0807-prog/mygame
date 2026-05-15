@@ -4,28 +4,54 @@
 #include "Survivor.h"
 #include <QKeyEvent>
 
-class PlayerSurvivor : public Survivor {
+class GameEngine;
+class Hunter;
+
+class PlayerSurvivor : public Survivor
+{
+    Q_OBJECT
 public:
-    PlayerSurvivor(QGraphicsItem *parent = nullptr);
+    explicit PlayerSurvivor(SurvivorType type, QGraphicsItem *parent = nullptr);
 
-    void keyPressEvent(QKeyEvent *event) override;
-    void keyReleaseEvent(QKeyEvent *event) override;
+    void setGameEngine(GameEngine *engine) { m_gameEngine = engine; }
 
-    void setMoveUp(bool v) { m_up = v; }
-    void setMoveDown(bool v) { m_down = v; }
-    void setMoveLeft(bool v) { m_left = v; }
-    void setMoveRight(bool v) { m_right = v; }
-    bool isInteracting() const { return m_interact; }
-    void setInteract(bool v) { m_interact = v; }
-    bool isUsingSkill() const { return m_useSkill; }
-    void setUseSkill(bool v) { m_useSkill = v; }
+    // 键盘事件处理（重写自 Character）
+    void handleKeyPress(QKeyEvent *event) override;
+    void handleKeyRelease(QKeyEvent *event) override;
 
-    void updateLogic(float deltaTime) override;
+    // 每帧更新（重写自 Survivor）
+    void updateCharacter() override;
+
+    // 技能冷却比例（用于 HUD 显示）
+    qreal skillCooldownRatio() const;
+    bool isSkillReady() const { return m_skillCooldownTimer <= 0; }
+    void useSkill(); // 释放技能
+
+
+signals:
+    void skillUsed();                              // 技能已使用（通知 UI）
+    void interactionPrompt(const QString &text);   // 给玩家的操作提示（HUD）
 
 private:
-    bool m_up = false, m_down = false, m_left = false, m_right = false;
-    bool m_interact = false;
-    bool m_useSkill = false;
+    // 移动键状态
+    bool m_keyW = false, m_keyS = false, m_keyA = false, m_keyD = false;
+
+    int m_skillCooldownTimer = 0;   // 技能冷却剩余帧数
+    GameEngine *m_gameEngine = nullptr;
+
+    // 交互提示去重：避免每帧重复发送相同信号，减少 UI 刷新
+    bool m_lastPromptActive = false;  // 上一次是否显示了提示
+
+    void updateMoveDirection();
+    void checkInteraction();
+
+    enum InteractionType { None, Cipher, Rescue, EscapeGate };
+    InteractionType getNearestInteraction(qreal &distance, void **targetPtr);
+
+    // 各角色技能实现
+    void useDoctorSkill();
+    void useMechanicSkill();
+    void useAirForceSkill();
 };
 
-#endif
+#endif // PLAYERSURVIVOR_H
